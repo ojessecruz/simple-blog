@@ -2,6 +2,20 @@
 
 All notable changes to `simple-blog` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Posts in more than one language, turned on by listing them in the new `locales` config (empty by default). Each extra language gets its own index, category pages and feed (`/blog/en`), and versions of the same post are linked to each other in the page and with `hreflang` tags. Requires the new `add_translations_to_blog_posts_table` migration; blogs with a single language can skip it.
+- Language and "Same post in another language" fields in the post form, and a language badge in the admin list, when `locales` has two or more.
+- API: `locale` and `translation_of` on create and update; `locale` and `translations` in responses and webhooks.
+- `seo.site_name`, `blog_name`, `index_title` and `description` accept an array by locale.
+- `Jessecruz\SimpleBlog\Support\Locales`, and the `x-blog::alternates` and `x-blog::languages` components.
+
+### Changed
+
+- The sitemap view receives `$listings` (index and categories, by language). Published copies that use `$categories` keep working, listing the default language only.
+
 ## 0.9.6 - 2026-11-20
 
 ### Fixed

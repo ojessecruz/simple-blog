@@ -17,7 +17,7 @@ final class Seo
 {
     public static function siteName(): string
     {
-        $configured = config('blog.seo.site_name');
+        $configured = self::text('site_name');
 
         if (is_string($configured) && $configured !== '') {
             return $configured;
@@ -34,7 +34,7 @@ final class Seo
      */
     public static function blogName(): string
     {
-        $configured = config('blog.seo.blog_name');
+        $configured = self::text('blog_name');
 
         if (is_string($configured) && $configured !== '') {
             return $configured;
@@ -45,7 +45,7 @@ final class Seo
 
     public static function indexTitle(): string
     {
-        $configured = config('blog.seo.index_title');
+        $configured = self::text('index_title');
 
         return is_string($configured) && $configured !== '' ? $configured : self::blogName();
     }
@@ -68,7 +68,7 @@ final class Seo
             return $category->description;
         }
 
-        $configured = config('blog.seo.description');
+        $configured = self::text('description');
 
         return is_string($configured) && $configured !== '' ? $configured : null;
     }
@@ -128,6 +128,17 @@ final class Seo
         $published = $post->published_at;
 
         return $published !== null && $published->greaterThan($post->updated_at) ? $published : $post->updated_at;
+    }
+
+    /**
+     * A text from `blog.seo`: a string, or one per language keyed by locale,
+     * falling back to the blog's default language.
+     */
+    private static function text(string $key): mixed
+    {
+        $value = config('blog.seo.'.$key);
+
+        return is_array($value) ? ($value[Locales::current()] ?? $value[Locales::default()] ?? null) : $value;
     }
 
     public static function language(): string

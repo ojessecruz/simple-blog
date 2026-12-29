@@ -4,19 +4,14 @@
     $lastModified = fn ($posts) => $posts
         ->map(fn ($post) => \Jessecruz\SimpleBlog\Support\Seo::lastModified($post))
         ->max();
-    $indexLastModified = $lastModified($posts);
 @endphp
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-        <loc>{{ route('blog.index') }}</loc>
-        @if($indexLastModified)
-            <lastmod>{{ $indexLastModified->toAtomString() }}</lastmod>
-        @endif
-    </url>
-    @foreach($categories as $category)
+    @foreach($listings as $listing)
         <url>
-            <loc>{{ route('blog.category', $category) }}</loc>
-            <lastmod>{{ $lastModified($posts->where('blog_category_id', $category->id))->toAtomString() }}</lastmod>
+            <loc>{{ $listing['url'] }}</loc>
+            @if($listing['posts']->isNotEmpty())
+                <lastmod>{{ $lastModified($listing['posts'])->toAtomString() }}</lastmod>
+            @endif
         </url>
     @endforeach
     @foreach($posts as $post)

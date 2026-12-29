@@ -77,6 +77,11 @@
                                         {{ __('blog::messages.draft') }}
                                     </span>
                                 @endif
+                                @if (\Jessecruz\SimpleBlog\Support\Locales::enabled())
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 text-zinc-600 dark:text-zinc-400" data-blog-locale>
+                                        {{ \Jessecruz\SimpleBlog\Support\Locales::name($post->effectiveLocale()) }}
+                                    </span>
+                                @endif
                                 <span class="text-xs text-zinc-500">{{ __('blog::messages.views_count', ['count' => $post->views_count]) }}</span>
                             </div>
                             <h3 class="text-base font-semibold break-words text-zinc-900 dark:text-zinc-100">{{ $post->title }}</h3>

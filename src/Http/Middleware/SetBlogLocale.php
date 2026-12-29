@@ -10,9 +10,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class SetBlogLocale
 {
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  string|null  $locale  Language of the route, on blogs published in more than one
+     */
+    public function handle(Request $request, Closure $next, ?string $locale = null): Response
     {
-        $locale = config('blog.locale');
+        $locale ??= config('blog.locale');
 
         if (is_string($locale) && $locale !== '') {
             app()->setLocale($locale);

@@ -341,7 +341,7 @@ The package ships with `emerald` as the accent colour and `zinc` as the neutral.
 # Everything (public + admin + layouts + icons)
 php artisan vendor:publish --tag="simple-blog-views"
 
-# Just the public side (index, show, share and toc components, feed, sitemap, public layout)
+# Just the public side (index, show, share, toc and language components, feed, sitemap, public layout)
 php artisan vendor:publish --tag="simple-blog-views-public"
 
 # Just the admin side (Livewire admin views + admin layout)
@@ -463,6 +463,38 @@ Sitemap: https://example.com/blog/sitemap.xml
 If your app already builds its own sitemap, set `'sitemap' => ['enabled' => false]` and add `route('blog.sitemap')` to your sitemap index instead, or keep both.
 
 `feed` is a reserved post slug: the admin and the API reject it, since `/blog/feed` would never reach the post.
+
+## Multiple languages
+
+List the languages you publish in and each post gets one. It is off by default; with an empty list the blog behaves as before.
+
+```php
+'locales' => ['pt_BR', 'en'], // the first is the default
+```
+
+The feature needs one migration:
+
+```bash
+php artisan vendor:publish --tag=simple-blog-migrations
+php artisan migrate
+```
+
+- **Each language has its own listings.** The default keeps `/blog`; the others get `/blog/en`, `/blog/en/category/{slug}` and `/blog/en/feed`. The address decides the language, not the visitor's session, so search engines can index each one. Existing posts belong to the default language.
+- **Posts stay at `/blog/{slug}`**, each with its own slug, and the page is shown in the post's language (`<html lang>`, dates, labels, JSON-LD). Related posts are in the same language.
+- **Translations are ordinary posts linked to each other**, with their own text, date and draft state. Link them in the post form ("Same post in another language") or through the API (`locale`, `translation_of`). A group holds one post per language, and deleting one leaves the others linked.
+- **Published versions point at each other** with `hreflang` tags and a "Read in English" link. Drafts never show up there.
+- **SEO texts can vary by language**: `seo.site_name`, `blog_name`, `index_title` and `description` accept an array, such as `['pt_BR' => 'Notas', 'en' => 'Notes']`. Category names and descriptions have a single text.
+- `/blog/en` takes the slug `en`. If you already have a post with that slug, rename it first.
+- With more than one language, `locale` only applies to the admin.
+- `PostPublished` and the webhooks fire for each version. To announce only one language, check `$event->post->effectiveLocale()` or the payload's `locale`.
+- Routes depend on `locales`, so run `php artisan route:cache` again after changing it if you cache them.
+
+In your own views and layouts, `Locales::route('index')` (also `'category'` and `'feed'`) links to the listing in the page's language, where `route('blog.index')` always goes to the default. If you published `index.blade.php` or `show.blade.php`, make that change and add the two components, which receive the `$alternates` passed by the controller:
+
+```blade
+<x-blog::alternates :urls="$alternates" />       {{-- inside @push('head') --}}
+<x-blog::languages :urls="$alternates" post />   {{-- links; drop `post` on the index --}}
+```
 
 ## View counting
 
@@ -614,6 +646,7 @@ Post payload:
 - `title`, `excerpt`, `body` and `category` (a category **slug**) are required on create and optional on update.
 - `slug` defaults to `Str::slug(title)` on create; `reading_time` is estimated from the body (200 words/minute) when omitted. `feed` is a reserved slug.
 - `published_at`: omitted or `null` → draft; in the past → published; in the future → scheduled. The response reports it as `status`. An offset is honored (`2026-10-01T09:00:00-03:00` and `2026-10-01T12:00:00Z` are the same instant); a value without one is read in `app.timezone`. Responses use `app.timezone`.
+- `locale` and `translation_of` (the **slug** of the same post in another language; `null` unlinks) work when the blog has [multiple languages](#multiple-languages). Responses bring `locale` and `translations`, with the `locale`, `slug`, `status` and `url` of each other version.
 - Also accepted: `cover_image`, `og_image`, `meta_title`, `meta_description` and `author_id` (validated against `author_model` when one is configured).
 - `cover_image` and `og_image` are URLs both ways. Uploaded images come back as their full URL, and sending that URL back keeps the upload (see [Image uploads](#image-uploads)).
 

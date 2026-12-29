@@ -9,7 +9,7 @@
 @push('head')
     <title>{{ $seoTitle }}</title>
     @if(\Illuminate\Support\Facades\Route::has('blog.feed'))
-        <link rel="alternate" type="application/rss+xml" title="{{ \Jessecruz\SimpleBlog\Support\Seo::blogName() }}" href="{{ route('blog.feed') }}">
+        <link rel="alternate" type="application/rss+xml" title="{{ \Jessecruz\SimpleBlog\Support\Seo::blogName() }}" href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('feed') }}">
     @endif
     @unless($post->isPublished())
         {{-- Admin preview of a draft or scheduled post --}}
@@ -22,6 +22,7 @@
     @if($post->keywords)
         <meta name="keywords" content="{{ implode(', ', $post->keywords) }}">
     @endif
+    <x-blog::alternates :urls="$alternates" />
     <meta property="og:title" content="{{ $post->title }}">
     <meta property="og:type" content="article">
     @if($seoImage)
@@ -42,7 +43,7 @@
     <article class="mx-auto max-w-[680px] px-5 py-12 text-left sm:px-6">
 
         {{-- Back --}}
-        <a href="{{ route('blog.index') }}"
+        <a href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('index') }}"
            class="group mb-10 inline-flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wide text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
             <x-blog::icon.arrow-left class="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
             {{ __('blog::messages.back') }}
@@ -50,7 +51,7 @@
 
         {{-- Header --}}
         <header class="mb-10">
-            <a href="{{ route('blog.category', $post->category) }}"
+            <a href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('category', $post->category) }}"
                class="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600 underline-offset-4 transition hover:underline hover:decoration-emerald-400 hover:decoration-2 dark:text-emerald-400">
                 {{ $post->category->name }}
             </a>
@@ -81,6 +82,8 @@
                 <span aria-hidden="true" class="text-emerald-500">✦</span>
                 <span>{{ $post->reading_time }} {{ __('blog::messages.min_read') }}</span>
             </div>
+
+            <x-blog::languages :urls="$alternates" post class="mt-4" />
         </header>
 
         @if(! $post->isPublished())
@@ -177,7 +180,7 @@
 
         {{-- Footer --}}
         <div class="mt-14 flex flex-wrap items-center justify-between gap-4 border-t-2 border-zinc-100 pt-6 text-sm text-zinc-700 dark:border-zinc-800 dark:text-zinc-200">
-            <a href="{{ route('blog.category', $post->category) }}"
+            <a href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('category', $post->category) }}"
                class="underline-offset-4 transition hover:text-zinc-900 hover:underline hover:decoration-emerald-500 hover:decoration-2 dark:hover:text-zinc-200">
                 {{ __('blog::messages.more_in', ['name' => $post->category->name]) }}
             </a>

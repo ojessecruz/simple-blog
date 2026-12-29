@@ -511,6 +511,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Languages
+    |--------------------------------------------------------------------------
+    |
+    | Publish posts in more than one language. List the locales; the first is
+    | the default: it keeps the plain URLs (/blog), and posts without a
+    | language belong to it. Each of the others gets its own index, category
+    | pages and feed (/blog/en, /blog/en/category/…, /blog/en/feed). Posts stay
+    | at /blog/{slug}, shown in their own language and linked to their versions
+    | in the others.
+    |
+    | With two or more, `locale` above only applies to the admin. Needs the
+    | `add_translations_to_blog_posts_table` migration. Empty = one language.
+    |
+    | The `seo` texts (site_name, blog_name, index_title, description) accept
+    | an array by locale: ['pt_BR' => 'Notas', 'en' => 'Notes'].
+    |
+    | Example:
+    |     'locales' => ['pt_BR', 'en'],
+    |
+    */
+    'locales' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Timezone
     |--------------------------------------------------------------------------
     |

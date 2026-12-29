@@ -7,10 +7,10 @@
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
     <channel>
         <title>{{ $seo::blogName() }}</title>
-        <link>{{ route('blog.index') }}</link>
+        <link>{{ \Jessecruz\SimpleBlog\Support\Locales::route('index') }}</link>
         <description>{{ $seo::indexDescription() ?? $seo::blogName() }}</description>
         <language>{{ $seo::language() }}</language>
-        <atom:link href="{{ route('blog.feed') }}" rel="self" type="application/rss+xml" />
+        <atom:link href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('feed') }}" rel="self" type="application/rss+xml" />
         @if($lastBuild)
             <lastBuildDate>{{ $lastBuild->toRfc2822String() }}</lastBuildDate>
         @endif

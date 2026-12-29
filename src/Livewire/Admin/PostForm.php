@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jessecruz\SimpleBlog\Livewire\Admin;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -12,6 +13,7 @@ use Jessecruz\SimpleBlog\Models\Post;
 use Jessecruz\SimpleBlog\Models\PostCategory;
 use Jessecruz\SimpleBlog\Support\Dates;
 use Jessecruz\SimpleBlog\Support\Images;
+use Jessecruz\SimpleBlog\Support\Locales;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -40,6 +42,12 @@ final class PostForm extends Component
 
     #[Validate(['required', 'exists:blog_categories,id'])]
     public ?int $blog_category_id = null;
+
+    /** Language, on blogs published in more than one. */
+    public ?string $locale = null;
+
+    /** Id of the same post in another language. */
+    public ?int $translation_of = null;
 
     public ?string $cover_image = null;
 
@@ -78,6 +86,11 @@ final class PostForm extends Component
 
     public function mount(?Post $post = null): void
     {
+        if (Locales::enabled()) {
+            $this->locale = $post?->exists ? $post->effectiveLocale() : Locales::default();
+            $this->translation_of = $post?->exists ? $post->otherVersions()->first()?->id : null;
+        }
+
         if ($post?->exists) {
             $this->post = $post;
             $this->title = $post->title;
@@ -222,6 +235,8 @@ final class PostForm extends Component
 
         return view('blog::livewire.admin.post-form', [
             'categories' => PostCategory::orderBy('name')->get(),
+            'locales' => Locales::enabled() ? Locales::all() : [],
+            'otherPosts' => $this->otherPosts(),
             'imagesEnabled' => Images::enabled(),
             'maxUpload' => $maxUpload >= 1024 ? round($maxUpload / 1024, 1).' MB' : $maxUpload.' KB',
         ])->layout(config('blog.layouts.admin'));
@@ -232,6 +247,10 @@ final class PostForm extends Component
         return [
             'cover_image' => Images::urlRules(),
             'og_image' => Images::urlRules(),
+            ...(Locales::enabled() ? [
+                'locale' => ['required', Rule::in(Locales::all())],
+                'translation_of' => ['nullable', 'integer', Rule::exists('blog_posts', 'id')],
+            ] : []),
         ];
     }
 
@@ -247,6 +266,8 @@ final class PostForm extends Component
             'excerpt' => __('blog::messages.excerpt'),
             'body' => __('blog::messages.content_markdown'),
             'blog_category_id' => __('blog::messages.category'),
+            'locale' => __('blog::messages.language'),
+            'translation_of' => __('blog::messages.translation_of'),
             'cover_image' => __('blog::messages.cover_image'),
             'coverUpload' => __('blog::messages.cover_image'),
             'published_at' => __('blog::messages.publish_at'),
@@ -263,9 +284,11 @@ final class PostForm extends Component
     {
         $data = $this->validate();
         $this->validate(
-            ['slug' => [Rule::unique('blog_posts', 'slug')->ignore($this->post?->id), Rule::notIn(Post::RESERVED_SLUGS)]],
+            ['slug' => [Rule::unique('blog_posts', 'slug')->ignore($this->post?->id), Rule::notIn(Post::reservedSlugs())]],
             ['slug.not_in' => __('blog::messages.slug_reserved')],
         );
+
+        $original = $this->validatedOriginal();
 
         if (Images::enabled()) {
             $this->validate(array_fill_keys(self::UPLOADS, Images::uploadRules()));
@@ -293,6 +316,11 @@ final class PostForm extends Component
             ? []
             : array_values(array_filter(array_map('trim', explode(',', $this->keywords))));
         $data['author_id'] = auth()->id();
+        unset($data['translation_of']);
+
+        if (Locales::enabled()) {
+            $data['translation_group'] = $original?->startTranslationGroup();
+        }
 
         if ($this->post) {
             $this->post->update($data);
@@ -304,6 +332,49 @@ final class PostForm extends Component
         $this->cover_image = $this->post->cover_image;
         $this->og_image = $this->post->og_image;
         $this->reset(self::UPLOADS);
+    }
+
+    /**
+     * The post picked as this one's version in another language, checked
+     * against the languages that post already has.
+     */
+    private function validatedOriginal(): ?Post
+    {
+        if (! Locales::enabled() || $this->translation_of === null) {
+            return null;
+        }
+
+        $original = Post::findOrFail($this->translation_of);
+        $error = match (true) {
+            $this->post !== null && $original->is($this->post) => __('blog::messages.translation_of_itself'),
+            $original->hasVersionIn((string) $this->locale, $this->post) => __('blog::messages.translation_exists', ['language' => Locales::name((string) $this->locale)]),
+            default => null,
+        };
+
+        if ($error !== null) {
+            throw ValidationException::withMessages(['translation_of' => $error]);
+        }
+
+        return $original;
+    }
+
+    /**
+     * Posts in the other languages, to pick this one's counterpart from.
+     *
+     * @return Collection<int, Post>
+     */
+    private function otherPosts(): Collection
+    {
+        if (! Locales::enabled()) {
+            return new Collection;
+        }
+
+        return Post::query()
+            ->select(['id', 'title', 'locale'])
+            ->when($this->post, fn ($query) => $query->whereKeyNot($this->post?->getKey()))
+            ->latest('id')
+            ->get()
+            ->filter(fn (Post $post): bool => $post->effectiveLocale() !== $this->locale || $post->id === $this->translation_of);
     }
 
     /** Validates a picked image right away, dropping it when it's refused. */
