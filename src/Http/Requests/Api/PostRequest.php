@@ -9,11 +9,14 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\NotIn;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\Validator;
 use Jessecruz\SimpleBlog\Models\Post;
 use Jessecruz\SimpleBlog\Models\PostCategory;
 use Jessecruz\SimpleBlog\Support\Images;
+use Jessecruz\SimpleBlog\Support\Locales;
 
 /**
  * Validates post creation (POST, fields required) and partial updates (PATCH, fields optional).
@@ -26,7 +29,7 @@ final class PostRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, Exists|NotIn|Unique|string>>
+     * @return array<string, array<int, Exists|In|NotIn|Unique|string>>
      */
     public function rules(): array
     {
@@ -37,7 +40,9 @@ final class PostRequest extends FormRequest
 
         return [
             'title' => [$presence, 'string', 'max:255'],
-            'slug' => [$presence, 'string', 'max:255', 'alpha_dash', Rule::unique('blog_posts', 'slug')->ignore($post?->id), Rule::notIn(Post::RESERVED_SLUGS)],
+            'slug' => [$presence, 'string', 'max:255', 'alpha_dash', Rule::unique('blog_posts', 'slug')->ignore($post?->id), Rule::notIn(Post::reservedSlugs())],
+            'locale' => ['nullable', 'string', Rule::in(Locales::enabled() ? Locales::all() : [])],
+            'translation_of' => ['nullable', 'string', Locales::enabled() ? Rule::exists('blog_posts', 'slug') : 'prohibited'],
             'excerpt' => [$presence, 'string', 'max:255'],
             'body' => [$presence, 'string'],
             'category' => [$presence, 'string', Rule::exists('blog_categories', 'slug')],
@@ -64,6 +69,36 @@ final class PostRequest extends FormRequest
     }
 
     /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty() || ! Locales::enabled()) {
+                return;
+            }
+
+            /** @var Post|null $post */
+            $post = $this->route('post');
+            $original = $this->original();
+
+            if ($original !== null && $post !== null && $original->is($post)) {
+                $validator->errors()->add('translation_of', __('blog::messages.translation_of_itself'));
+
+                return;
+            }
+
+            // Which posts it ends up grouped with: the ones sent, or the ones it already has.
+            $group = $this->has('translation_of') ? $original : $post?->otherVersions()->first();
+            $locale = $this->has('locale') ? ($this->input('locale') ?? Locales::default()) : ($post?->effectiveLocale() ?? Locales::default());
+
+            if ($group?->hasVersionIn($locale, $post)) {
+                $validator->errors()->add($original !== null ? 'translation_of' : 'locale', __('blog::messages.translation_exists', ['language' => Locales::name($locale)]));
+            }
+        }];
+    }
+
+    /**
      * Maps the validated payload to Post attributes: resolves the category slug and
      * estimates the reading time from the body when it is not sent.
      *
@@ -78,6 +113,19 @@ final class PostRequest extends FormRequest
             unset($attributes['category']);
         }
 
+        if (array_key_exists('translation_of', $attributes)) {
+            unset($attributes['translation_of']);
+
+            // Turned off, the column may not even exist.
+            if (Locales::enabled()) {
+                $attributes['translation_group'] = $this->original()?->startTranslationGroup();
+            }
+        }
+
+        if (! Locales::enabled()) {
+            unset($attributes['locale']);
+        }
+
         if (isset($attributes['body']) && ! isset($attributes['reading_time'])) {
             $attributes['reading_time'] = Post::estimateReadingTime($attributes['body']);
         }
@@ -87,6 +135,10 @@ final class PostRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('locale'))) {
+            $this->merge(['locale' => Locales::match($this->input('locale')) ?? $this->input('locale')]);
+        }
+
         if ($this->isCreating() && blank($this->input('slug')) && filled($this->input('title'))) {
             $this->merge(['slug' => Str::slug((string) $this->input('title'))]);
         }
@@ -110,6 +162,14 @@ final class PostRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /** The post this one is a version of, from `translation_of`. */
+    private function original(): ?Post
+    {
+        $slug = $this->input('translation_of');
+
+        return is_string($slug) && $slug !== '' ? Post::where('slug', $slug)->first() : null;
     }
 
     private function isCreating(): bool

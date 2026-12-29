@@ -6,17 +6,22 @@ namespace Jessecruz\SimpleBlog\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Jessecruz\SimpleBlog\Contracts\Author;
 use Jessecruz\SimpleBlog\Support\Images;
+use Jessecruz\SimpleBlog\Support\Locales;
 use League\CommonMark\Extension\ExtensionInterface;
 
 /**
  * @property int $id
  * @property string $slug
+ * @property string|null $locale
+ * @property string|null $translation_group
  * @property string $title
  * @property string $excerpt
  * @property string $body
@@ -35,6 +40,7 @@ use League\CommonMark\Extension\ExtensionInterface;
  * @property Carbon $updated_at
  * @property-read PostCategory $category
  * @property-read Model|null $author
+ * @property-read Collection<int, Post> $versions
  */
 final class Post extends Model
 {
@@ -54,6 +60,8 @@ final class Post extends Model
 
     protected $fillable = [
         'slug',
+        'locale',
+        'translation_group',
         'title',
         'excerpt',
         'body',
@@ -68,6 +76,17 @@ final class Post extends Model
         'og_image',
         'keywords',
     ];
+
+    /**
+     * RESERVED_SLUGS plus the prefixes of the other languages' listings
+     * (/blog/en).
+     *
+     * @return list<string>
+     */
+    public static function reservedSlugs(): array
+    {
+        return [...self::RESERVED_SLUGS, ...array_map(Locales::segment(...), array_slice(Locales::all(), 1))];
+    }
 
     protected static function booted(): void
     {
@@ -94,6 +113,62 @@ final class Post extends Model
         }
 
         return $this->belongsTo($model, 'author_id');
+    }
+
+    /**
+     * Every version of the post across languages, itself included.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(self::class, 'translation_group', 'translation_group');
+    }
+
+    /**
+     * The post's versions in other languages, drafts included.
+     *
+     * @return Collection<int, Post>
+     */
+    public function otherVersions(): Collection
+    {
+        return $this->versions->reject(fn (Post $version): bool => $version->is($this))->values();
+    }
+
+    /**
+     * The post's language: posts without one are in the blog's default.
+     */
+    public function effectiveLocale(): string
+    {
+        return $this->locale ?? Locales::default();
+    }
+
+    /**
+     * The group to give another post so it becomes a version of this one,
+     * started on first use. Written without touching `updated_at`, which is
+     * the sitemap's lastmod.
+     */
+    public function startTranslationGroup(): string
+    {
+        if ($this->translation_group === null) {
+            $group = (string) Str::ulid();
+
+            self::query()->whereKey($this->getKey())->toBase()->update(['translation_group' => $group]);
+            $this->setAttribute('translation_group', $group)->syncOriginalAttribute('translation_group');
+        }
+
+        return $this->translation_group;
+    }
+
+    /**
+     * Whether this post, or a version of it other than $except, is already in
+     * that language.
+     */
+    public function hasVersionIn(string $locale, ?self $except = null): bool
+    {
+        return $this->versions()->get()->push($this)
+            ->reject(fn (Post $version): bool => $except !== null && $version->is($except))
+            ->contains(fn (Post $version): bool => $version->effectiveLocale() === $locale);
     }
 
     public function isPublished(): bool
@@ -207,6 +282,23 @@ final class Post extends Model
     {
         return $query->whereNotNull('published_at')
             ->where('published_at', '<=', now());
+    }
+
+    /**
+     * Posts in a language, the current one by default. Every post, on blogs
+     * with a single language.
+     */
+    public function scopeInLocale(Builder $query, ?string $locale = null): Builder
+    {
+        if (! Locales::enabled()) {
+            return $query;
+        }
+
+        $locale ??= Locales::current();
+
+        return $query->where(fn (Builder $query) => $query
+            ->where('locale', $locale)
+            ->when($locale === Locales::default(), fn (Builder $query) => $query->orWhereNull('locale')));
     }
 
     protected function casts(): array

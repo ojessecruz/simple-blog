@@ -16,6 +16,7 @@ final class FeedController extends Controller
     public function __invoke(): Response
     {
         $posts = Post::published()
+            ->inLocale()
             ->with('category', 'author')
             ->latest('published_at')
             ->latest('id')

@@ -11,12 +11,13 @@
 @push('head')
     <title>{{ $seoTitle }}</title>
     @if(\Illuminate\Support\Facades\Route::has('blog.feed'))
-        <link rel="alternate" type="application/rss+xml" title="{{ \Jessecruz\SimpleBlog\Support\Seo::blogName() }}" href="{{ route('blog.feed') }}">
+        <link rel="alternate" type="application/rss+xml" title="{{ \Jessecruz\SimpleBlog\Support\Seo::blogName() }}" href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('feed') }}">
     @endif
     @if($seoDescription)
         <meta name="description" content="{{ $seoDescription }}">
         <meta property="og:description" content="{{ $seoDescription }}">
     @endif
+    <x-blog::alternates :urls="$alternates" />
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:type" content="website">
     @if($seoImage)
@@ -61,6 +62,8 @@
                     {{ $seoDescription }}
                 </p>
             @endif
+
+            <x-blog::languages :urls="$alternates" class="mt-6" />
         </div>
     </header>
 
@@ -68,7 +71,7 @@
 
         @if($categories->isNotEmpty())
             <nav class="mb-10 flex flex-wrap gap-2">
-                <a href="{{ route('blog.index') }}"
+                <a href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('index') }}"
                    @class([
                        'rounded-lg border-2 px-3 py-1 font-mono text-xs font-semibold transition-colors',
                        'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-emerald-950' => ! isset($currentCategory),
@@ -78,7 +81,7 @@
                 </a>
                 @foreach($categories as $category)
                     @php $isCurrent = isset($currentCategory) && $currentCategory->is($category); @endphp
-                    <a href="{{ route('blog.category', $category) }}"
+                    <a href="{{ \Jessecruz\SimpleBlog\Support\Locales::route('category', $category) }}"
                        @class([
                            'rounded-lg border-2 px-3 py-1 font-mono text-xs font-semibold transition-colors',
                            'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-emerald-950' => $isCurrent,

@@ -51,6 +51,34 @@
                     </div>
                 </div>
 
+                @if ($locales !== [])
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-blog-translations>
+                        <div class="sm:col-span-2">
+                            <label for="blog-translation-of" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                                {{ __('blog::messages.translation_of') }} <span class="text-zinc-400 dark:text-zinc-500">— {{ __('blog::messages.translation_of_hint') }}</span>
+                            </label>
+                            <select id="blog-translation-of" wire:model="translation_of"
+                                    class="block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                <option value="">{{ __('blog::messages.translation_none') }}</option>
+                                @foreach ($otherPosts as $other)
+                                    <option value="{{ $other->id }}">{{ $other->title }} ({{ \Jessecruz\SimpleBlog\Support\Locales::name($other->effectiveLocale()) }})</option>
+                                @endforeach
+                            </select>
+                            @error('translation_of') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="blog-locale" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">{{ __('blog::messages.language') }}</label>
+                            <select id="blog-locale" wire:model.live="locale"
+                                    class="block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                @foreach ($locales as $option)
+                                    <option value="{{ $option }}">{{ \Jessecruz\SimpleBlog\Support\Locales::name($option) }}</option>
+                                @endforeach
+                            </select>
+                            @error('locale') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                @endif
+
                 <div>
                     <label class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                         {{ __('blog::messages.excerpt') }} <span class="text-zinc-400 dark:text-zinc-500">— {{ __('blog::messages.excerpt_hint') }}</span>

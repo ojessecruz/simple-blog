@@ -12,17 +12,20 @@ use Illuminate\Routing\Controller;
 use Illuminate\View\View;
 use Jessecruz\SimpleBlog\Models\Post;
 use Jessecruz\SimpleBlog\Models\PostCategory;
+use Jessecruz\SimpleBlog\Support\Locales;
 use Jessecruz\SimpleBlog\Support\ViewCounter;
 
 final class BlogController extends Controller
 {
     public function index(): View
     {
-        $posts = $this->paginate(Post::published());
+        $posts = $this->paginate(Post::published()->inLocale());
 
         $categories = PostCategory::orderBy('name')->get();
 
-        return view('blog::index', compact('posts', 'categories'));
+        $alternates = $this->listingAlternates($posts);
+
+        return view('blog::index', compact('posts', 'categories', 'alternates'));
     }
 
     public function show(Post $post, Request $request): View
@@ -32,8 +35,10 @@ final class BlogController extends Controller
         }
 
         ViewCounter::record($post, $request);
+        $this->usePostLocale($post);
 
         $relatedPosts = Post::published()
+            ->inLocale()
             ->where('id', '!=', $post->id)
             ->where('blog_category_id', $post->blog_category_id)
             ->with('category')
@@ -42,23 +47,28 @@ final class BlogController extends Controller
             ->get();
 
         $post->load('category', 'author');
+        $alternates = Locales::postAlternates($post);
 
-        return view('blog::show', compact('post', 'relatedPosts'));
+        return view('blog::show', compact('post', 'relatedPosts', 'alternates'));
     }
 
     public function category(PostCategory $category): View
     {
-        $posts = $this->paginate(Post::published()->where('blog_category_id', $category->id));
+        $posts = $this->paginate(Post::published()->inLocale()->where('blog_category_id', $category->id));
 
         $categories = PostCategory::orderBy('name')->get();
         $currentCategory = $category;
+        $alternates = $this->listingAlternates($posts, $category);
 
-        return view('blog::index', compact('posts', 'categories', 'currentCategory'));
+        return view('blog::index', compact('posts', 'categories', 'currentCategory', 'alternates'));
     }
 
     public function preview(Post $post): Response
     {
+        $this->usePostLocale($post);
+
         $relatedPosts = Post::query()
+            ->inLocale()
             ->where('id', '!=', $post->id)
             ->where('blog_category_id', $post->blog_category_id)
             ->with('category')
@@ -67,11 +77,31 @@ final class BlogController extends Controller
             ->get();
 
         $post->load('category', 'author');
+        $alternates = Locales::postAlternates($post);
 
         // Header rather than a meta tag alone, so it holds with any host layout.
         return response()
-            ->view('blog::show', compact('post', 'relatedPosts'))
+            ->view('blog::show', compact('post', 'relatedPosts', 'alternates'))
             ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    /** The page around a post is in the post's language. */
+    private function usePostLocale(Post $post): void
+    {
+        if (Locales::enabled()) {
+            app()->setLocale($post->effectiveLocale());
+        }
+    }
+
+    /**
+     * Only for the first page: page 2 in one language isn't page 2 in another.
+     *
+     * @param  LengthAwarePaginator<int, Post>  $posts
+     * @return array<string, string>
+     */
+    private function listingAlternates(LengthAwarePaginator $posts, ?PostCategory $category = null): array
+    {
+        return $posts->currentPage() === 1 ? Locales::listingAlternates($category) : [];
     }
 
     /**

@@ -30,6 +30,7 @@ final class SimpleBlogServiceProvider extends PackageServiceProvider
                 'create_blog_categories_table',
                 'create_blog_posts_table',
                 'add_announced_at_to_blog_posts_table',
+                'add_translations_to_blog_posts_table',
             ])
             ->hasCommands([InstallCommand::class, AnnounceCommand::class]);
     }
@@ -61,7 +62,7 @@ final class SimpleBlogServiceProvider extends PackageServiceProvider
      * Publish tags for views — all prefixed with the package name "simple-blog":
      *
      *   --tag="simple-blog-views"          → everything (public + admin + layouts)
-     *   --tag="simple-blog-views-public"   → public templates, share and toc components, feed, sitemap, public layout
+     *   --tag="simple-blog-views-public"   → public templates, share, toc and language components, feed, sitemap, public layout
      *   --tag="simple-blog-views-admin"    → Livewire admin templates + admin layout
      *   --tag="simple-blog-views-layouts"  → just the public + admin layouts
      */
@@ -79,6 +80,8 @@ final class SimpleBlogServiceProvider extends PackageServiceProvider
             $views.'/show.blade.php' => $target('show.blade.php'),
             $views.'/components/share.blade.php' => $target('components/share.blade.php'),
             $views.'/components/toc.blade.php' => $target('components/toc.blade.php'),
+            $views.'/components/alternates.blade.php' => $target('components/alternates.blade.php'),
+            $views.'/components/languages.blade.php' => $target('components/languages.blade.php'),
             $views.'/feed.blade.php' => $target('feed.blade.php'),
             $views.'/sitemap.blade.php' => $target('sitemap.blade.php'),
             $views.'/layouts/public.blade.php' => $target('layouts/public.blade.php'),

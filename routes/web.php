@@ -10,9 +10,29 @@ use Jessecruz\SimpleBlog\Http\Middleware\SetBlogLocale;
 use Jessecruz\SimpleBlog\Livewire\Admin\CategoryIndex;
 use Jessecruz\SimpleBlog\Livewire\Admin\PostForm;
 use Jessecruz\SimpleBlog\Livewire\Admin\PostIndex;
+use Jessecruz\SimpleBlog\Support\Locales;
+
+// The other languages' listings (/blog/en), before /{post}: Post::reservedSlugs().
+if (Locales::enabled()) {
+    foreach (array_slice(Locales::all(), 1) as $locale) {
+        $segment = Locales::segment($locale);
+
+        Route::prefix(config('blog.route_prefix').'/'.$segment)
+            ->middleware([...config('blog.public_middleware'), SetBlogLocale::class.':'.$locale])
+            ->name("blog.{$segment}.")
+            ->group(function () {
+                Route::get('/', [BlogController::class, 'index'])->name('index');
+                Route::get('/category/{category}', [BlogController::class, 'category'])->name('category');
+
+                if (config('blog.feed.enabled', true)) {
+                    Route::get('/feed', FeedController::class)->name('feed');
+                }
+            });
+    }
+}
 
 Route::prefix(config('blog.route_prefix'))
-    ->middleware([...config('blog.public_middleware'), SetBlogLocale::class])
+    ->middleware([...config('blog.public_middleware'), Locales::enabled() ? SetBlogLocale::class.':'.Locales::default() : SetBlogLocale::class])
     ->name('blog.')
     ->group(function () {
         Route::get('/', [BlogController::class, 'index'])->name('index');

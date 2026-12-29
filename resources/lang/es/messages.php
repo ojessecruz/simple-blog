@@ -64,6 +64,10 @@ return [
     'no_posts' => 'No se encontraron publicaciones.',
     'delete_post_confirm' => '¿Eliminar esta publicación?',
 
+    // Languages: how this one names itself, and the link to a post in it
+    'language_name' => 'Español',
+    'read_in_language' => 'Leer en español',
+
     // Admin — post form
     'edit_post' => 'Editar publicación',
     'post_form_subtitle' => 'Contenido en Markdown, con imagen de portada y para redes sociales.',
@@ -72,6 +76,12 @@ return [
     'slug_reserved' => 'Este slug está reservado por el blog. Elige otro.',
     'category' => 'Categoría',
     'select_placeholder' => 'Selecciona...',
+    'language' => 'Idioma',
+    'translation_of' => 'La misma entrada en otro idioma',
+    'translation_of_hint' => 'enlaza las dos versiones',
+    'translation_none' => 'Ninguna',
+    'translation_of_itself' => 'Una entrada no puede ser traducción de sí misma.',
+    'translation_exists' => 'Esa entrada ya tiene una versión en este idioma: :language.',
     'excerpt' => 'Resumen',
     'excerpt_hint' => 'mostrado en el listado',
     'content_markdown' => 'Contenido (Markdown)',

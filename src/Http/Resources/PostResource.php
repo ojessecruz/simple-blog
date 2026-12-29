@@ -7,6 +7,7 @@ namespace Jessecruz\SimpleBlog\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Jessecruz\SimpleBlog\Models\Post;
+use Jessecruz\SimpleBlog\Support\Locales;
 
 /**
  * @mixin Post
@@ -21,6 +22,8 @@ final class PostResource extends JsonResource
         return [
             'id' => $this->id,
             'slug' => $this->slug,
+            'locale' => Locales::enabled() ? $this->effectiveLocale() : null,
+            'translations' => $this->translations(),
             'title' => $this->title,
             'excerpt' => $this->excerpt,
             'body' => $this->when(! $request->routeIs('blog.api.posts.index'), $this->body),
@@ -28,7 +31,7 @@ final class PostResource extends JsonResource
                 'slug' => $this->category->slug,
                 'name' => $this->category->name,
             ],
-            'status' => $this->status(),
+            'status' => self::status($this->resource),
             'published_at' => $this->published_at?->toIso8601String(),
             'reading_time' => $this->reading_time,
             'cover_image' => $this->cover_image,
@@ -43,11 +46,28 @@ final class PostResource extends JsonResource
         ];
     }
 
-    private function status(): string
+    /**
+     * @return list<array{locale: string, slug: string, status: string, url: string}>
+     */
+    private function translations(): array
+    {
+        if (! Locales::enabled()) {
+            return [];
+        }
+
+        return array_values($this->otherVersions()->map(fn (Post $version): array => [
+            'locale' => $version->effectiveLocale(),
+            'slug' => $version->slug,
+            'status' => self::status($version),
+            'url' => $version->url(),
+        ])->all());
+    }
+
+    private static function status(Post $post): string
     {
         return match (true) {
-            $this->published_at === null => 'draft',
-            $this->isPublished() => 'published',
+            $post->published_at === null => 'draft',
+            $post->isPublished() => 'published',
             default => 'scheduled',
         };
     }
