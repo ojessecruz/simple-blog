@@ -2,7 +2,7 @@
 
 All notable changes to `simple-blog` will be documented in this file.
 
-## Unreleased
+## 0.10.0 - 2026-12-29
 
 ### Added
 
